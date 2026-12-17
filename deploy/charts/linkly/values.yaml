@@ -26,6 +26,19 @@ serviceMonitor:
   enabled: true
   interval: 15s
 
+# Postgres via the CloudNativePG operator. Disabled -> in-memory store, which
+# only works with a single replica.
+postgres:
+  enabled: true
+  instances: 2 # primary + streaming replica, spread across nodes by the operator
+  storage: 1Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
 ingress:
   enabled: false
   className: traefik

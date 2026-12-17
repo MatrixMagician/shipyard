@@ -2,6 +2,7 @@
 package store
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
 	"math/big"
@@ -15,11 +16,13 @@ const (
 	codeLength = 7
 )
 
-// Store is the persistence boundary. The in-memory implementation is enough
-// for the local platform; a Postgres implementation arrives with Crossplane.
+// Store is the persistence boundary. Memory is for local runs and tests;
+// Postgres is what runs in the cluster, shared by every replica.
 type Store interface {
-	Create(url string) (code string, err error)
-	Resolve(code string) (url string, err error)
+	Create(ctx context.Context, url string) (code string, err error)
+	Resolve(ctx context.Context, code string) (url string, err error)
+	// Ping reports whether the store can serve requests; it backs /readyz.
+	Ping(ctx context.Context) error
 }
 
 type Memory struct {
@@ -31,7 +34,7 @@ func NewMemory() *Memory {
 	return &Memory{links: make(map[string]string)}
 }
 
-func (m *Memory) Create(url string) (string, error) {
+func (m *Memory) Create(_ context.Context, url string) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for {
@@ -46,7 +49,7 @@ func (m *Memory) Create(url string) (string, error) {
 	}
 }
 
-func (m *Memory) Resolve(code string) (string, error) {
+func (m *Memory) Resolve(_ context.Context, code string) (string, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	url, ok := m.links[code]
@@ -55,6 +58,8 @@ func (m *Memory) Resolve(code string) (string, error) {
 	}
 	return url, nil
 }
+
+func (m *Memory) Ping(context.Context) error { return nil }
 
 func randomCode() (string, error) {
 	b := make([]byte, codeLength)

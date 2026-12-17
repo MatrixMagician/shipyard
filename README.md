@@ -27,10 +27,11 @@ flowchart LR
 | Piece | Where | What it shows |
 |---|---|---|
 | `linkly` URL shortener (Go) | [`apps/linkly`](apps/linkly) | Graceful shutdown, health probes, Prometheus RED metrics with bounded label cardinality |
+| Postgres (CloudNativePG) | [`deploy/charts/linkly/templates/database.yaml`](deploy/charts/linkly/templates/database.yaml) | Operator-managed primary + replica; every app replica shares one store; readiness follows the database |
 | Container image | [`apps/linkly/Dockerfile`](apps/linkly/Dockerfile) | Multi-stage build, distroless, non-root |
 | Helm chart | [`deploy/charts/linkly`](deploy/charts/linkly) | HPA, PDB, topology spread, read-only root FS, dropped capabilities, ServiceMonitor |
 | Local cluster | [`platform/k3d`](platform/k3d) | 1 server + 2 agents, so PDBs and spreading actually mean something |
-| GitOps | [`platform/argocd`](platform/argocd) | App-of-apps; only `root.yaml` is applied by hand |
+| GitOps | [`platform/argocd`](platform/argocd) | App-of-apps; only `root.yaml` is applied by hand; operators sync in an earlier wave |
 | Observability | [`platform/argocd/apps/kube-prometheus-stack.yaml`](platform/argocd/apps/kube-prometheus-stack.yaml) | Prometheus, Alertmanager, Grafana |
 | CI | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | SHA-pinned actions, Trivy gate, SBOM and provenance on push |
 
@@ -51,11 +52,12 @@ curl -s -X POST http://linkly.localhost:8081/api/links -d '{"url":"https://examp
 curl -i http://linkly.localhost:8081/<code>
 ```
 
-`make test` and `make lint` run the same checks as CI. `make down` removes everything.
+`make test` and `make lint` run the same checks as CI. To include the Postgres
+store tests, point `LINKLY_TEST_DATABASE_URL` at a disposable database. `make down` removes everything.
 
 ## Roadmap
 
-- [x] **1. Local platform:** sample service, Helm, k3d, Argo CD, Prometheus/Grafana, CI
+- [x] **1. Local platform:** sample service, Postgres via CloudNativePG, Helm, k3d, Argo CD, Prometheus/Grafana, CI
 - [ ] **2. SRE:** SLOs as code (Sloth), multi-window burn-rate alerts, runbooks, error budget policy, Loki
 - [ ] **3. Cloud infra:** Terraform modules for EKS and AKS behind one interface, GitHub OIDC to both clouds, Infracost, Checkov
 - [ ] **4. Multi-cluster:** Argo CD ApplicationSets across EKS + AKS, Route 53 failover

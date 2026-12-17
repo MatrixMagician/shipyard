@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -62,5 +64,32 @@ func TestRejectsBadInput(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusNotFound {
 		t.Errorf("unknown code: got %d, want 404", resp.StatusCode)
+	}
+}
+
+type downStore struct{ store.Store }
+
+func (downStore) Ping(context.Context) error { return errors.New("connection refused") }
+
+func TestReadinessFollowsStore(t *testing.T) {
+	for name, tc := range map[string]struct {
+		s    store.Store
+		want int
+	}{
+		"store up":   {store.NewMemory(), http.StatusOK},
+		"store down": {downStore{store.NewMemory()}, http.StatusServiceUnavailable},
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv := httptest.NewServer(newServer(tc.s, prometheus.NewRegistry()))
+			t.Cleanup(srv.Close)
+			resp, err := http.Get(srv.URL + "/readyz")
+			if err != nil {
+				t.Fatal(err)
+			}
+			resp.Body.Close()
+			if resp.StatusCode != tc.want {
+				t.Errorf("/readyz: got %d, want %d", resp.StatusCode, tc.want)
+			}
+		})
 	}
 }

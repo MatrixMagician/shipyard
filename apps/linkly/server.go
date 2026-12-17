@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -35,10 +36,24 @@ func newServer(s store.Store, reg *prometheus.Registry) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	mux.HandleFunc("GET /readyz", readiness(s))
 	mux.Handle("POST /api/links", instrument("/api/links", createLink(s)))
 	mux.Handle("GET /{code}", instrument("/{code}", resolveLink(s)))
 	return mux
+}
+
+// readiness takes the pod out of the Service when the store is unreachable.
+// Liveness stays static: restarting the pod would not fix a database outage.
+func readiness(s store.Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if err := s.Ping(ctx); err != nil {
+			http.Error(w, "store unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}
 }
 
 type createRequest struct {
@@ -61,7 +76,7 @@ func createLink(s store.Store) http.HandlerFunc {
 			http.Error(w, "url must be an absolute http(s) URL", http.StatusBadRequest)
 			return
 		}
-		code, err := s.Create(u.String())
+		code, err := s.Create(r.Context(), u.String())
 		if err != nil {
 			http.Error(w, "could not create link", http.StatusInternalServerError)
 			return
@@ -74,7 +89,7 @@ func createLink(s store.Store) http.HandlerFunc {
 
 func resolveLink(s store.Store) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		target, err := s.Resolve(r.PathValue("code"))
+		target, err := s.Resolve(r.Context(), r.PathValue("code"))
 		if errors.Is(err, store.ErrNotFound) {
 			http.NotFound(w, r)
 			return

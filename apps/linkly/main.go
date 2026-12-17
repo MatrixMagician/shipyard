@@ -26,17 +26,24 @@ func main() {
 		addr = v
 	}
 
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	s, closeStore, err := openStore(ctx, logger)
+	if err != nil {
+		logger.Error("store unavailable", "err", err)
+		os.Exit(1)
+	}
+	defer closeStore()
+
 	reg := prometheus.NewRegistry()
 	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           newServer(store.NewMemory(), reg),
+		Handler:           newServer(s, reg),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
 
 	go func() {
 		logger.Info("listening", "addr", addr)
@@ -52,5 +59,36 @@ func main() {
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		logger.Error("shutdown failed", "err", err)
+	}
+}
+
+// openStore uses Postgres when DATABASE_URL is set and memory otherwise.
+// It retries for a while because the database may still be starting; after
+// that it gives up and lets Kubernetes restart the pod.
+func openStore(ctx context.Context, logger *slog.Logger) (store.Store, func(), error) {
+	dsn := os.Getenv("DATABASE_URL")
+	if dsn == "" {
+		logger.Warn("DATABASE_URL not set; using in-memory store (links are per-process)")
+		return store.NewMemory(), func() {}, nil
+	}
+
+	deadline := time.Now().Add(60 * time.Second)
+	for {
+		attemptCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		p, err := store.NewPostgres(attemptCtx, dsn)
+		cancel()
+		if err == nil {
+			logger.Info("connected to postgres")
+			return p, p.Close, nil
+		}
+		if time.Now().After(deadline) || ctx.Err() != nil {
+			return nil, nil, err
+		}
+		logger.Warn("postgres not ready, retrying", "err", err)
+		select {
+		case <-time.After(3 * time.Second):
+		case <-ctx.Done():
+			return nil, nil, ctx.Err()
+		}
 	}
 }

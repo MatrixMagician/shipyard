@@ -1,0 +1,21 @@
+{{- if .Values.postgres.enabled }}
+# Requires the CloudNativePG operator. It creates the "<name>-rw" Service
+# (always the primary) and the "<name>-app" Secret whose "uri" key the
+# Deployment reads as DATABASE_URL.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ .Release.Name }}-db
+  labels:
+    {{- include "linkly.labels" . | nindent 4 }}
+spec:
+  instances: {{ .Values.postgres.instances }}
+  storage:
+    size: {{ .Values.postgres.storage }}
+  bootstrap:
+    initdb:
+      database: linkly
+      owner: linkly
+  resources:
+    {{- toYaml .Values.postgres.resources | nindent 4 }}
+{{- end }}
