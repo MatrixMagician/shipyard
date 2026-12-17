@@ -54,8 +54,14 @@ jobs:
       - run: helm lint deploy/charts/linkly
       - run: helm template linkly deploy/charts/linkly --set ingress.enabled=true
 
+  slo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: scripts/slo.sh check
+
   image:
-    needs: [test, chart]
+    needs: [test, chart, slo]
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -1,0 +1,179 @@
+# Unit tests for the burn-rate alerts. Run by scripts/slo.sh check against the
+# groups in rules.generated.yaml (rules.yaml here is its .spec).
+#
+# Every case starts with three days of healthy traffic so the 3d window is full,
+# then injects errors at t0 = 3d (4320m). With a constant error ratio r from t0,
+# a window w has averaged r * (elapsed / w), so each alert's first firing time
+# follows from the burn rate b = r / budget:
+#   page   14.4x needs 5m and 1h above 14.4 * budget; 6x needs 30m and 6h above it.
+#   ticket   3x needs 2h and 1d above 3 * budget;     1x needs 6h and 3d above it.
+# The eval times below are picked from those windows, with margin.
+#
+# Availability budget is 0.1%, so traffic is 1000 requests a minute and the
+# error counter moves by 1 per minute per 0.1%.
+rule_files:
+  - rules.yaml
+evaluation_interval: 1m
+
+tests:
+  # Not exactly 0.1%: the threshold for a 1x ticket is the budget itself, and Sloth
+  # computes the 99.9 budget as 0.0009999999999999432, so a steady 0.1% sits on the
+  # line and tickets. A healthy service runs below budget, so test 0.08% (0.8x).
+  - name: availability, steady 0.08% errors (0.8x burn) fires nothing
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="linkly",route="/{code}",method="GET",code="302"}'
+        values: "0+999.2x6000"
+      - series: 'http_requests_total{job="linkly",route="/{code}",method="GET",code="500"}'
+        values: "0+0.8x6000"
+    alert_rule_test:
+      - eval_time: 4320m # t0, 3d of steady 0.8x
+        alertname: LinklyHighErrorRate
+        exp_alerts: []
+      - eval_time: 5760m # 4d
+        alertname: LinklyHighErrorRate
+        exp_alerts: []
+
+  - name: availability, 0.5% errors (5x burn) tickets but does not page
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="linkly",route="/{code}",method="GET",code="302"}'
+        values: "0+1000x4320 4320000+995x1500"
+      - series: 'http_requests_total{job="linkly",route="/{code}",method="GET",code="500"}'
+        values: "0x4320 0+5x1500"
+    alert_rule_test:
+      # 1d and 6h are mostly healthy: 5x burn has not spent enough budget to ticket yet.
+      - eval_time: 4380m # t0 + 1h
+        alertname: LinklyHighErrorRate
+        exp_alerts: []
+      # Ticket needs 1d above 0.3% and 3d above 0.1%: 0.5% * t / 24h > 0.3% at t > 14.4h.
+      # 5x never reaches the 6x page threshold, so only the ticket fires.
+      - eval_time: 5280m # t0 + 16h
+        alertname: LinklyHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+              sloth_severity: ticket
+              sloth_id: linkly-requests-availability
+              sloth_service: linkly
+              sloth_slo: requests-availability
+              team: platform
+            exp_annotations:
+              runbook_url: https://github.com/MatrixMagician/shipyard/blob/main/docs/runbooks/linkly-availability.md
+              summary: "linkly requests-availability SLO error budget burn rate is over expected."
+              title: "(ticket) linkly requests-availability SLO error budget burn rate is too fast."
+
+  - name: availability, 1% errors (10x burn) pages on the slow-burn window
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="linkly",route="/{code}",method="GET",code="302"}'
+        values: "0+1000x4320 4320000+990x600"
+      - series: 'http_requests_total{job="linkly",route="/{code}",method="GET",code="500"}'
+        values: "0x4320 0+10x600"
+    alert_rule_test:
+      # 10x is above the 6x threshold. The 6h window crosses 0.6% at 1% * t / 6h > 0.6%, t > 3.6h.
+      # The 3d window is at 1% * 4h / 72h = 0.06%, below 0.1%, so no ticket yet.
+      - eval_time: 4560m # t0 + 4h
+        alertname: LinklyHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              sloth_severity: page
+              sloth_id: linkly-requests-availability
+              sloth_service: linkly
+              sloth_slo: requests-availability
+              team: platform
+            exp_annotations:
+              runbook_url: https://github.com/MatrixMagician/shipyard/blob/main/docs/runbooks/linkly-availability.md
+              summary: "linkly requests-availability SLO error budget burn rate is over expected."
+              title: "(page) linkly requests-availability SLO error budget burn rate is too fast."
+
+  - name: availability, 2% errors (20x burn) pages
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="linkly",route="/{code}",method="GET",code="302"}'
+        values: "0+1000x4320 4320000+980x120"
+      - series: 'http_requests_total{job="linkly",route="/{code}",method="GET",code="500"}'
+        values: "0x4320 0+20x120"
+    alert_rule_test:
+      # 30m in: 1h window is at 1% (below 1.44%) and 6h is at 0.17% (below 0.6%). No page yet.
+      - eval_time: 4350m # t0 + 30m
+        alertname: LinklyHighErrorRate
+        exp_alerts: []
+      # 1h in: 5m and 1h are both at 2%, above 14.4 * 0.1% = 1.44%.
+      - eval_time: 4380m # t0 + 1h
+        alertname: LinklyHighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              sloth_severity: page
+              sloth_id: linkly-requests-availability
+              sloth_service: linkly
+              sloth_slo: requests-availability
+              team: platform
+            exp_annotations:
+              runbook_url: https://github.com/MatrixMagician/shipyard/blob/main/docs/runbooks/linkly-availability.md
+              summary: "linkly requests-availability SLO error budget burn rate is over expected."
+              title: "(page) linkly requests-availability SLO error budget burn rate is too fast."
+
+  # Latency budget is 1%. 20% of redirects slower than 250ms is a 20x burn.
+  - name: latency, 20% slow redirects (20x burn) pages
+    interval: 1m
+    input_series:
+      - series: 'http_request_duration_seconds_count{job="linkly",route="/{code}",method="GET"}'
+        values: "0+1000x4440"
+      - series: 'http_request_duration_seconds_bucket{job="linkly",route="/{code}",method="GET",le="0.25"}'
+        values: "0+1000x4320 4320000+800x120"
+    alert_rule_test:
+      - eval_time: 4320m # t0, everything under 250ms
+        alertname: LinklySlowRedirects
+        exp_alerts: []
+      - eval_time: 4380m # t0 + 1h: 5m and 1h both at 20%, above 14.4 * 1% = 14.4%
+        alertname: LinklySlowRedirects
+        exp_alerts:
+          - exp_labels:
+              severity: page
+              sloth_severity: page
+              sloth_id: linkly-redirect-latency
+              sloth_service: linkly
+              sloth_slo: redirect-latency
+              team: platform
+            exp_annotations:
+              runbook_url: https://github.com/MatrixMagician/shipyard/blob/main/docs/runbooks/linkly-latency.md
+              summary: "linkly redirect-latency SLO error budget burn rate is over expected."
+              title: "(page) linkly redirect-latency SLO error budget burn rate is too fast."
+
+  # A healthy service has no 5xx series at all. The error ratio must read 0, not
+  # be absent: the 30d ratio averages the 5m samples that exist, so missing
+  # healthy samples would make a single bad hour look like the whole month.
+  - name: availability, no 5xx series reads as zero errors
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="linkly",route="/{code}",method="GET",code="302"}'
+        values: "0+1000x120"
+    promql_expr_test:
+      - expr: sum by (sloth_slo) (slo:sli_error:ratio_rate5m{sloth_slo="requests-availability"})
+        eval_time: 60m
+        exp_samples:
+          - labels: '{sloth_slo="requests-availability"}'
+            value: 0
+
+  # Twenty idle minutes must not blank the 30d ratio. An idle 5m window is 0/0;
+  # recorded as NaN it would poison sum_over_time for the next 30 days.
+  - name: idle minutes leave no NaN in the 30d error ratio
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="linkly",route="/{code}",method="GET",code="302"}'
+        values: "0+1000x60 60000x20 60000+1000x60"
+      - series: 'http_request_duration_seconds_count{job="linkly",route="/{code}",method="GET"}'
+        values: "0+1000x60 60000x20 60000+1000x60"
+      - series: 'http_request_duration_seconds_bucket{job="linkly",route="/{code}",method="GET",le="0.25"}'
+        values: "0+1000x60 60000x20 60000+1000x60"
+    promql_expr_test:
+      - expr: sum by (sloth_slo) (slo:sli_error:ratio_rate30d{sloth_service="linkly"})
+        eval_time: 140m
+        exp_samples:
+          - labels: '{sloth_slo="redirect-latency"}'
+            value: 0
+          - labels: '{sloth_slo="requests-availability"}'
+            value: 0

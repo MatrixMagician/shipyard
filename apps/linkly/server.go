@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -30,15 +31,15 @@ var (
 	}, []string{"route", "method"})
 )
 
-func newServer(s store.Store, reg *prometheus.Registry) http.Handler {
+func newServer(s store.Store, reg *prometheus.Registry, logger *slog.Logger) http.Handler {
 	reg.MustRegister(requestsTotal, requestDuration)
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /metrics", promhttp.HandlerFor(reg, promhttp.HandlerOpts{}))
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	mux.HandleFunc("GET /readyz", readiness(s))
-	mux.Handle("POST /api/links", instrument("/api/links", createLink(s)))
-	mux.Handle("GET /{code}", instrument("/{code}", resolveLink(s)))
+	mux.Handle("POST /api/links", instrument("/api/links", createLink(s, logger)))
+	mux.Handle("GET /{code}", instrument("/{code}", resolveLink(s, logger)))
 	return mux
 }
 
@@ -64,7 +65,7 @@ type createResponse struct {
 	Code string `json:"code"`
 }
 
-func createLink(s store.Store) http.HandlerFunc {
+func createLink(s store.Store, logger *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req createRequest
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
@@ -78,6 +79,7 @@ func createLink(s store.Store) http.HandlerFunc {
 		}
 		code, err := s.Create(r.Context(), u.String())
 		if err != nil {
+			logger.Error("request failed", "route", "/api/links", "err", err)
 			http.Error(w, "could not create link", http.StatusInternalServerError)
 			return
 		}
@@ -87,7 +89,7 @@ func createLink(s store.Store) http.HandlerFunc {
 	}
 }
 
-func resolveLink(s store.Store) http.HandlerFunc {
+func resolveLink(s store.Store, logger *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		target, err := s.Resolve(r.Context(), r.PathValue("code"))
 		if errors.Is(err, store.ErrNotFound) {
@@ -95,6 +97,7 @@ func resolveLink(s store.Store) http.HandlerFunc {
 			return
 		}
 		if err != nil {
+			logger.Error("request failed", "route", "/{code}", "err", err)
 			http.Error(w, "lookup failed", http.StatusInternalServerError)
 			return
 		}
