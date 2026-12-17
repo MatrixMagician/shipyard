@@ -142,3 +142,18 @@ tests:
               runbook_url: https://github.com/MatrixMagician/shipyard/blob/main/docs/runbooks/linkly-latency.md
               summary: "linkly redirect-latency SLO error budget burn rate is over expected."
               title: "(page) linkly redirect-latency SLO error budget burn rate is too fast."
+
+  # A healthy service has no 5xx series at all. The error ratio must read 0, not
+  # be absent: the 30d ratio averages the 5m samples that exist, so missing
+  # healthy samples would make a single bad hour look like the whole month.
+  - name: availability, no 5xx series reads as zero errors
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="linkly",route="/{code}",method="GET",code="302"}'
+        values: "0+1000x120"
+    promql_expr_test:
+      - expr: sum by (sloth_slo) (slo:sli_error:ratio_rate5m{sloth_slo="requests-availability"})
+        eval_time: 60m
+        exp_samples:
+          - labels: '{sloth_slo="requests-availability"}'
+            value: 0

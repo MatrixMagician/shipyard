@@ -10,12 +10,13 @@ spec:
     team: platform
   slos:
     # 5xx responses are errors. 400 and 404 are correct answers to bad input.
+    # `or vector(0)`: with no 5xx series the ratio must be 0, not absent.
     - name: requests-availability
       objective: 99.9
       description: 99.9% of linkly requests do not return a 5xx over 30 days.
       sli:
         events:
-          errorQuery: sum(rate(http_requests_total{job="linkly",code=~"5.."}[{{.window}}]))
+          errorQuery: sum(rate(http_requests_total{job="linkly",code=~"5.."}[{{.window}}])) or vector(0)
           totalQuery: sum(rate(http_requests_total{job="linkly"}[{{.window}}]))
       alerting:
         name: LinklyHighErrorRate

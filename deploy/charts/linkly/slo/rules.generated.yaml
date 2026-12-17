@@ -15,7 +15,7 @@ spec:
   - name: sloth-slo-sli-recordings-linkly-requests-availability
     rules:
     - expr: |
-        (sum(rate(http_requests_total{job="linkly",code=~"5.."}[5m])))
+        (sum(rate(http_requests_total{job="linkly",code=~"5.."}[5m])) or vector(0))
         /
         (sum(rate(http_requests_total{job="linkly"}[5m])))
       labels:
@@ -26,7 +26,7 @@ spec:
         team: platform
       record: slo:sli_error:ratio_rate5m
     - expr: |
-        (sum(rate(http_requests_total{job="linkly",code=~"5.."}[30m])))
+        (sum(rate(http_requests_total{job="linkly",code=~"5.."}[30m])) or vector(0))
         /
         (sum(rate(http_requests_total{job="linkly"}[30m])))
       labels:
@@ -37,7 +37,7 @@ spec:
         team: platform
       record: slo:sli_error:ratio_rate30m
     - expr: |
-        (sum(rate(http_requests_total{job="linkly",code=~"5.."}[1h])))
+        (sum(rate(http_requests_total{job="linkly",code=~"5.."}[1h])) or vector(0))
         /
         (sum(rate(http_requests_total{job="linkly"}[1h])))
       labels:
@@ -48,7 +48,7 @@ spec:
         team: platform
       record: slo:sli_error:ratio_rate1h
     - expr: |
-        (sum(rate(http_requests_total{job="linkly",code=~"5.."}[2h])))
+        (sum(rate(http_requests_total{job="linkly",code=~"5.."}[2h])) or vector(0))
         /
         (sum(rate(http_requests_total{job="linkly"}[2h])))
       labels:
@@ -59,7 +59,7 @@ spec:
         team: platform
       record: slo:sli_error:ratio_rate2h
     - expr: |
-        (sum(rate(http_requests_total{job="linkly",code=~"5.."}[6h])))
+        (sum(rate(http_requests_total{job="linkly",code=~"5.."}[6h])) or vector(0))
         /
         (sum(rate(http_requests_total{job="linkly"}[6h])))
       labels:
@@ -70,7 +70,7 @@ spec:
         team: platform
       record: slo:sli_error:ratio_rate6h
     - expr: |
-        (sum(rate(http_requests_total{job="linkly",code=~"5.."}[1d])))
+        (sum(rate(http_requests_total{job="linkly",code=~"5.."}[1d])) or vector(0))
         /
         (sum(rate(http_requests_total{job="linkly"}[1d])))
       labels:
@@ -81,7 +81,7 @@ spec:
         team: platform
       record: slo:sli_error:ratio_rate1d
     - expr: |
-        (sum(rate(http_requests_total{job="linkly",code=~"5.."}[3d])))
+        (sum(rate(http_requests_total{job="linkly",code=~"5.."}[3d])) or vector(0))
         /
         (sum(rate(http_requests_total{job="linkly"}[3d])))
       labels:
