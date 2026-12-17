@@ -17,7 +17,7 @@ spec:
     - expr: |
         (sum(rate(http_requests_total{job="linkly",code=~"5.."}[5m])) or vector(0))
         /
-        (sum(rate(http_requests_total{job="linkly"}[5m])))
+        (sum(rate(http_requests_total{job="linkly"}[5m])) > 0)
       labels:
         sloth_id: linkly-requests-availability
         sloth_service: linkly
@@ -28,7 +28,7 @@ spec:
     - expr: |
         (sum(rate(http_requests_total{job="linkly",code=~"5.."}[30m])) or vector(0))
         /
-        (sum(rate(http_requests_total{job="linkly"}[30m])))
+        (sum(rate(http_requests_total{job="linkly"}[30m])) > 0)
       labels:
         sloth_id: linkly-requests-availability
         sloth_service: linkly
@@ -39,7 +39,7 @@ spec:
     - expr: |
         (sum(rate(http_requests_total{job="linkly",code=~"5.."}[1h])) or vector(0))
         /
-        (sum(rate(http_requests_total{job="linkly"}[1h])))
+        (sum(rate(http_requests_total{job="linkly"}[1h])) > 0)
       labels:
         sloth_id: linkly-requests-availability
         sloth_service: linkly
@@ -50,7 +50,7 @@ spec:
     - expr: |
         (sum(rate(http_requests_total{job="linkly",code=~"5.."}[2h])) or vector(0))
         /
-        (sum(rate(http_requests_total{job="linkly"}[2h])))
+        (sum(rate(http_requests_total{job="linkly"}[2h])) > 0)
       labels:
         sloth_id: linkly-requests-availability
         sloth_service: linkly
@@ -61,7 +61,7 @@ spec:
     - expr: |
         (sum(rate(http_requests_total{job="linkly",code=~"5.."}[6h])) or vector(0))
         /
-        (sum(rate(http_requests_total{job="linkly"}[6h])))
+        (sum(rate(http_requests_total{job="linkly"}[6h])) > 0)
       labels:
         sloth_id: linkly-requests-availability
         sloth_service: linkly
@@ -72,7 +72,7 @@ spec:
     - expr: |
         (sum(rate(http_requests_total{job="linkly",code=~"5.."}[1d])) or vector(0))
         /
-        (sum(rate(http_requests_total{job="linkly"}[1d])))
+        (sum(rate(http_requests_total{job="linkly"}[1d])) > 0)
       labels:
         sloth_id: linkly-requests-availability
         sloth_service: linkly
@@ -83,7 +83,7 @@ spec:
     - expr: |
         (sum(rate(http_requests_total{job="linkly",code=~"5.."}[3d])) or vector(0))
         /
-        (sum(rate(http_requests_total{job="linkly"}[3d])))
+        (sum(rate(http_requests_total{job="linkly"}[3d])) > 0)
       labels:
         sloth_id: linkly-requests-availability
         sloth_service: linkly
@@ -220,7 +220,7 @@ spec:
         sum(rate(http_request_duration_seconds_bucket{job="linkly",route="/{code}",le="0.25"}[5m]))
         )
         /
-        (sum(rate(http_request_duration_seconds_count{job="linkly",route="/{code}"}[5m])))
+        (sum(rate(http_request_duration_seconds_count{job="linkly",route="/{code}"}[5m])) > 0)
       labels:
         sloth_id: linkly-redirect-latency
         sloth_service: linkly
@@ -234,7 +234,7 @@ spec:
         sum(rate(http_request_duration_seconds_bucket{job="linkly",route="/{code}",le="0.25"}[30m]))
         )
         /
-        (sum(rate(http_request_duration_seconds_count{job="linkly",route="/{code}"}[30m])))
+        (sum(rate(http_request_duration_seconds_count{job="linkly",route="/{code}"}[30m])) > 0)
       labels:
         sloth_id: linkly-redirect-latency
         sloth_service: linkly
@@ -248,7 +248,7 @@ spec:
         sum(rate(http_request_duration_seconds_bucket{job="linkly",route="/{code}",le="0.25"}[1h]))
         )
         /
-        (sum(rate(http_request_duration_seconds_count{job="linkly",route="/{code}"}[1h])))
+        (sum(rate(http_request_duration_seconds_count{job="linkly",route="/{code}"}[1h])) > 0)
       labels:
         sloth_id: linkly-redirect-latency
         sloth_service: linkly
@@ -262,7 +262,7 @@ spec:
         sum(rate(http_request_duration_seconds_bucket{job="linkly",route="/{code}",le="0.25"}[2h]))
         )
         /
-        (sum(rate(http_request_duration_seconds_count{job="linkly",route="/{code}"}[2h])))
+        (sum(rate(http_request_duration_seconds_count{job="linkly",route="/{code}"}[2h])) > 0)
       labels:
         sloth_id: linkly-redirect-latency
         sloth_service: linkly
@@ -276,7 +276,7 @@ spec:
         sum(rate(http_request_duration_seconds_bucket{job="linkly",route="/{code}",le="0.25"}[6h]))
         )
         /
-        (sum(rate(http_request_duration_seconds_count{job="linkly",route="/{code}"}[6h])))
+        (sum(rate(http_request_duration_seconds_count{job="linkly",route="/{code}"}[6h])) > 0)
       labels:
         sloth_id: linkly-redirect-latency
         sloth_service: linkly
@@ -290,7 +290,7 @@ spec:
         sum(rate(http_request_duration_seconds_bucket{job="linkly",route="/{code}",le="0.25"}[1d]))
         )
         /
-        (sum(rate(http_request_duration_seconds_count{job="linkly",route="/{code}"}[1d])))
+        (sum(rate(http_request_duration_seconds_count{job="linkly",route="/{code}"}[1d])) > 0)
       labels:
         sloth_id: linkly-redirect-latency
         sloth_service: linkly
@@ -304,7 +304,7 @@ spec:
         sum(rate(http_request_duration_seconds_bucket{job="linkly",route="/{code}",le="0.25"}[3d]))
         )
         /
-        (sum(rate(http_request_duration_seconds_count{job="linkly",route="/{code}"}[3d])))
+        (sum(rate(http_request_duration_seconds_count{job="linkly",route="/{code}"}[3d])) > 0)
       labels:
         sloth_id: linkly-redirect-latency
         sloth_service: linkly

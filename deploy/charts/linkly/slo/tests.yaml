@@ -157,3 +157,23 @@ tests:
         exp_samples:
           - labels: '{sloth_slo="requests-availability"}'
             value: 0
+
+  # Twenty idle minutes must not blank the 30d ratio. An idle 5m window is 0/0;
+  # recorded as NaN it would poison sum_over_time for the next 30 days.
+  - name: idle minutes leave no NaN in the 30d error ratio
+    interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="linkly",route="/{code}",method="GET",code="302"}'
+        values: "0+1000x60 60000x20 60000+1000x60"
+      - series: 'http_request_duration_seconds_count{job="linkly",route="/{code}",method="GET"}'
+        values: "0+1000x60 60000x20 60000+1000x60"
+      - series: 'http_request_duration_seconds_bucket{job="linkly",route="/{code}",method="GET",le="0.25"}'
+        values: "0+1000x60 60000x20 60000+1000x60"
+    promql_expr_test:
+      - expr: sum by (sloth_slo) (slo:sli_error:ratio_rate30d{sloth_service="linkly"})
+        eval_time: 140m
+        exp_samples:
+          - labels: '{sloth_slo="redirect-latency"}'
+            value: 0
+          - labels: '{sloth_slo="requests-availability"}'
+            value: 0

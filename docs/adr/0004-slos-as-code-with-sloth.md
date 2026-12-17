@@ -62,5 +62,10 @@ Alternatives considered:
 - A steady error rate of exactly the budget sits on the 1x ticket threshold, and
   floating point arithmetic in the generated expression puts it just over. The
   unit tests use 0.08% for a healthy service.
+- Sloth's 30-day ratio averages the 5-minute ratios. Two edge cases would break
+  that average, so the spec handles both and promtool tests each: no 5xx series
+  reads as 0 errors (`or vector(0)`), and a window with no traffic records
+  nothing (`> 0` on the total) instead of 0/0 = NaN, which would blank the
+  budget for 30 days.
 - Rules and alerts are rendered only when `slo.enabled` is true, which needs the
   Prometheus Operator CRDs.
