@@ -25,6 +25,42 @@ spec:
           enabled: true
         grafana:
           defaultDashboardsTimezone: utc
+          additionalDataSources:
+            - name: Loki
+              uid: loki
+              type: loki
+              access: proxy
+              url: http://loki.logging.svc.cluster.local:3100
+              jsonData:
+                maxLines: 1000
+          dashboardProviders:
+            dashboardproviders.yaml:
+              apiVersion: 1
+              providers:
+                - name: sloth
+                  orgId: 1
+                  folder: SLO
+                  type: file
+                  disableDeletion: true
+                  editable: false
+                  options:
+                    path: /var/lib/grafana/dashboards/sloth
+          # Sloth dashboards from grafana.com, pinned by revision. Both export
+          # their datasource as the DS_PROMETHEUS input.
+          dashboards:
+            sloth:
+              slo-detail:
+                gnetId: 14348
+                revision: 5
+                datasource:
+                  - name: DS_PROMETHEUS
+                    value: Prometheus
+              slo-high-level:
+                gnetId: 14643
+                revision: 2
+                datasource:
+                  - name: DS_PROMETHEUS
+                    value: Prometheus
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
