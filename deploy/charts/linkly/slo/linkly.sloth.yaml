@@ -1,0 +1,56 @@
+# Source of truth for linkly's SLOs. Edit this file, then run `make slo` and
+# commit rules.generated.yaml. Never edit the generated file by hand.
+apiVersion: sloth.slok.dev/v1
+kind: PrometheusServiceLevel
+metadata:
+  name: linkly
+spec:
+  service: linkly
+  labels:
+    team: platform
+  slos:
+    # 5xx responses are errors. 400 and 404 are correct answers to bad input.
+    - name: requests-availability
+      objective: 99.9
+      description: 99.9% of linkly requests do not return a 5xx over 30 days.
+      sli:
+        events:
+          errorQuery: sum(rate(http_requests_total{job="linkly",code=~"5.."}[{{.window}}]))
+          totalQuery: sum(rate(http_requests_total{job="linkly"}[{{.window}}]))
+      alerting:
+        name: LinklyHighErrorRate
+        labels:
+          team: platform
+        annotations:
+          runbook_url: https://github.com/MatrixMagician/shipyard/blob/main/docs/runbooks/linkly-availability.md
+        pageAlert:
+          labels:
+            severity: page
+        ticketAlert:
+          labels:
+            severity: ticket
+
+    # A redirect (GET /{code}) is good if it completes in 250ms or less.
+    # 0.25 must stay a bucket boundary in apps/linkly/server.go.
+    - name: redirect-latency
+      objective: 99
+      description: 99% of redirects complete within 250ms over 30 days.
+      sli:
+        events:
+          errorQuery: |
+            sum(rate(http_request_duration_seconds_count{job="linkly",route="/{code}"}[{{.window}}]))
+            -
+            sum(rate(http_request_duration_seconds_bucket{job="linkly",route="/{code}",le="0.25"}[{{.window}}]))
+          totalQuery: sum(rate(http_request_duration_seconds_count{job="linkly",route="/{code}"}[{{.window}}]))
+      alerting:
+        name: LinklySlowRedirects
+        labels:
+          team: platform
+        annotations:
+          runbook_url: https://github.com/MatrixMagician/shipyard/blob/main/docs/runbooks/linkly-latency.md
+        pageAlert:
+          labels:
+            severity: page
+        ticketAlert:
+          labels:
+            severity: ticket
