@@ -1,7 +1,7 @@
 image:
   repository: ghcr.io/matrixmagician/linkly
   # Written by CI (pin-image job) after the image is pushed; do not edit by hand.
-  tag: sha-6e3e8cbe619938074d78b3b20cb1505087526482
+  tag: sha-e12f55b9e092436d4f9d34449c841ab3bcb1876f
   pullPolicy: IfNotPresent
 
 replicaCount: 2
