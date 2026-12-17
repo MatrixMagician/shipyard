@@ -1,0 +1,37 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kube-prometheus-stack
+  namespace: argocd
+  annotations:
+    # Sync before workloads. Argo CD does not wait for child Application health,
+    # so linkly's sync retry covers the window before the ServiceMonitor CRD exists.
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: default
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: kube-prometheus-stack
+    targetRevision: 96.5.0
+    helm:
+      valuesObject:
+        prometheus:
+          prometheusSpec:
+            # Pick up ServiceMonitors from every namespace, not only this release's.
+            serviceMonitorSelectorNilUsesHelmValues: false
+            ruleSelectorNilUsesHelmValues: false
+            retention: 2d
+        alertmanager:
+          enabled: true
+        grafana:
+          defaultDashboardsTimezone: utc
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

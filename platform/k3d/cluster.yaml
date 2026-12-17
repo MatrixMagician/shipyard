@@ -1,0 +1,11 @@
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: shipyard
+servers: 1
+agents: 2
+ports:
+  # http://linkly.localhost:8081 -> Traefik ingress
+  - port: 8081:80
+    nodeFilters:
+      - loadbalancer

@@ -1,0 +1,16 @@
+# Go
+apps/linkly/linkly
+*.test
+*.out
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
