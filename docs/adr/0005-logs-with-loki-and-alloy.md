@@ -18,7 +18,7 @@ to object storage in the cloud phases.
 Run Loki in single-binary mode in the `logging` namespace, one replica, with
 filesystem storage and a 5Gi volume. Authentication is off, replication factor
 is 1, and the index uses TSDB with schema v13. The compactor deletes data older
-than 48 hours, which matches the two-day Prometheus retention. Every
+than 48 hours. Every
 scalable-mode component, the chunk and result caches, the gateway, the canary
 and the Helm tests are switched off.
 
@@ -55,9 +55,9 @@ Alternatives considered:
 - Loki holds a single copy of the data on one volume. A node loss or a deleted
   volume loses the logs. That is acceptable for a laptop and not for the cloud
   phases, which move to S3 and Azure Blob with a replicated deployment.
-- Log retention and metric retention both cover 48 hours. A dashboard panel and
-  its logs expire together, and the compactor deletes with a delay of a few
-  hours, so storage runs slightly past 48 hours.
+- Logs are kept for 48 hours and metrics for 31 days. Logs serve the current
+  incident; the SLO window needs metrics only. The compactor deletes with a delay
+  of a few hours, so log storage runs slightly past 48 hours.
 - One Alloy replica is a single point of failure for collection. A restart
   resumes from the API and can miss or repeat a short window of lines. Running
   more replicas would duplicate lines unless clustering is turned on.

@@ -20,7 +20,16 @@ spec:
             # Pick up ServiceMonitors from every namespace, not only this release's.
             serviceMonitorSelectorNilUsesHelmValues: false
             ruleSelectorNilUsesHelmValues: false
-            retention: 2d
+            # Covers the 30-day SLO window. The volume keeps it across pod restarts.
+            retention: 31d
+            retentionSize: 8GB
+            storageSpec:
+              volumeClaimTemplate:
+                spec:
+                  accessModes: [ReadWriteOnce]
+                  resources:
+                    requests:
+                      storage: 10Gi
         alertmanager:
           enabled: true
         grafana:

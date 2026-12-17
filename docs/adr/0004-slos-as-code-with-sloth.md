@@ -57,8 +57,8 @@ Alternatives considered:
 - The `redirect-latency` SLI reads the `le="0.25"` bucket. The 250ms threshold
   must stay a histogram bucket boundary in `apps/linkly/server.go`.
 - The 3-day ticket window and the 30-day budget need that much Prometheus data.
-  The local stack keeps 2 days, so those alerts and the budget panels are only
-  fully accurate after retention is raised or on a cloud cluster.
+  Prometheus keeps 31 days on a persistent volume. A new cluster starts with no
+  history, so the long-window alerts and budget panels fill in over 30 days.
 - A steady error rate of exactly the budget sits on the 1x ticket threshold, and
   floating point arithmetic in the generated expression puts it just over. The
   unit tests use 0.08% for a healthy service.
