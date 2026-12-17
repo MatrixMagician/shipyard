@@ -1,9 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,8 +17,10 @@ import (
 	"github.com/MatrixMagician/shipyard/apps/linkly/internal/store"
 )
 
+var discard = slog.New(slog.NewTextHandler(io.Discard, nil))
+
 func TestCreateAndResolve(t *testing.T) {
-	srv := httptest.NewServer(newServer(store.NewMemory(), prometheus.NewRegistry()))
+	srv := httptest.NewServer(newServer(store.NewMemory(), prometheus.NewRegistry(), discard))
 	t.Cleanup(srv.Close)
 
 	resp, err := http.Post(srv.URL+"/api/links", "application/json", strings.NewReader(`{"url":"https://example.com/a"}`))
@@ -43,7 +48,7 @@ func TestCreateAndResolve(t *testing.T) {
 }
 
 func TestRejectsBadInput(t *testing.T) {
-	srv := httptest.NewServer(newServer(store.NewMemory(), prometheus.NewRegistry()))
+	srv := httptest.NewServer(newServer(store.NewMemory(), prometheus.NewRegistry(), discard))
 	t.Cleanup(srv.Close)
 
 	for _, body := range []string{`not json`, `{"url":"ftp://x"}`, `{"url":"/relative"}`} {
@@ -80,7 +85,7 @@ func TestReadinessFollowsStore(t *testing.T) {
 		"store down": {downStore{store.NewMemory()}, http.StatusServiceUnavailable},
 	} {
 		t.Run(name, func(t *testing.T) {
-			srv := httptest.NewServer(newServer(tc.s, prometheus.NewRegistry()))
+			srv := httptest.NewServer(newServer(tc.s, prometheus.NewRegistry(), discard))
 			t.Cleanup(srv.Close)
 			resp, err := http.Get(srv.URL + "/readyz")
 			if err != nil {
@@ -91,5 +96,45 @@ func TestReadinessFollowsStore(t *testing.T) {
 				t.Errorf("/readyz: got %d, want %d", resp.StatusCode, tc.want)
 			}
 		})
+	}
+}
+
+type failingStore struct{ store.Store }
+
+func (failingStore) Create(context.Context, string) (string, error) {
+	return "", errors.New("insert failed")
+}
+
+func (failingStore) Resolve(context.Context, string) (string, error) {
+	return "", errors.New("select failed")
+}
+
+func TestServerErrorsAreLogged(t *testing.T) {
+	var buf bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&buf, nil))
+	srv := httptest.NewServer(newServer(failingStore{store.NewMemory()}, prometheus.NewRegistry(), logger))
+	t.Cleanup(srv.Close)
+
+	resp, err := http.Post(srv.URL+"/api/links", "application/json", strings.NewReader(`{"url":"https://example.com"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("create: got %d, want 500", resp.StatusCode)
+	}
+	resp, err = http.Get(srv.URL + "/abc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("resolve: got %d, want 500", resp.StatusCode)
+	}
+
+	for _, want := range []string{`"level":"ERROR"`, `"route":"/api/links"`, `"err":"insert failed"`, `"route":"/{code}"`, `"err":"select failed"`} {
+		if !strings.Contains(buf.String(), want) {
+			t.Errorf("log missing %s:\n%s", want, buf.String())
+		}
 	}
 }
