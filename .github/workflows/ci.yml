@@ -108,3 +108,47 @@ jobs:
           sbom: true
           provenance: mode=max
           cache-from: type=gha
+
+  # GitOps hand-off: only after the image exists does the chart point at it.
+  # Pushes made with GITHUB_TOKEN do not trigger workflows, so this cannot loop.
+  pin-image:
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: pin-image
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0 # ancestry checks below need history
+      - name: Commit image tag to chart values
+        env:
+          TAG: sha-${{ github.sha }}
+          VALUES: deploy/charts/linkly/values.yaml
+        run: |
+          # Never move the chart backwards if a newer commit already landed.
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" HEAD; then
+            echo "::error::$GITHUB_SHA is not on main"; exit 1
+          fi
+          current=$(yq '.image.tag' "$VALUES")
+          if [ "$current" != "${current#sha-}" ] && [ "$current" != "$TAG" ] \
+             && git merge-base --is-ancestor "$GITHUB_SHA" "${current#sha-}" 2>/dev/null; then
+            echo "Chart already pins newer $current; nothing to do."; exit 0
+          fi
+          # sed, not yq -i: yq drops blank lines and would reformat the file.
+          [ "$(grep -c '^  tag: ' "$VALUES")" = 1 ] || { echo "::error::expected one image tag line"; exit 1; }
+          sed -i -E "s/^(  tag: ).*/\1$TAG/" "$VALUES"
+          [ "$(yq '.image.tag' "$VALUES")" = "$TAG" ] || { echo "::error::tag edit failed"; exit 1; }
+          git diff --quiet && { echo "Already pinned to $TAG"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Deploy linkly $TAG"
+          for attempt in 1 2 3; do
+            git push && exit 0
+            git pull --rebase origin main
+          done
+          exit 1

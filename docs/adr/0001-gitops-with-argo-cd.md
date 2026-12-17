@@ -23,6 +23,13 @@ sync-wave ordering.
 
 - CI needs only registry credentials, never cluster credentials.
 - Manual `kubectl` changes are reverted by self-heal, which forces changes through review.
-- Image tags: phase 1 tracks the `main` tag with `pullPolicy: Always`. This is
-  not reproducible, and will be replaced by CI committing immutable SHA tags
-  (or Argo CD Image Updater) before the cloud phases.
+- Image tags are immutable. After CI pushes `sha-<commit>`, its `pin-image` job
+  commits that tag to `deploy/charts/linkly/values.yaml`, and Argo CD rolls it
+  out from git. Argo CD can never deploy a tag that does not exist yet, and
+  every running image traces to a commit.
+  - History: phase 1 first deployed the moving `main` tag with
+    `pullPolicy: Always`. When a commit changed both the chart and the code,
+    Argo CD rolled out the chart before CI had published the matching image,
+    the pods started on the old image, and a manual restart was needed.
+  - The bot's deploy commits mean a local `main` falls behind after each push;
+    pull before the next one.

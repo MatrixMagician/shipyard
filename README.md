@@ -33,7 +33,8 @@ flowchart LR
 | Local cluster | [`platform/k3d`](platform/k3d) | 1 server + 2 agents, so PDBs and spreading actually mean something |
 | GitOps | [`platform/argocd`](platform/argocd) | App-of-apps; only `root.yaml` is applied by hand; operators sync in an earlier wave |
 | Observability | [`platform/argocd/apps/kube-prometheus-stack.yaml`](platform/argocd/apps/kube-prometheus-stack.yaml) | Prometheus, Alertmanager, Grafana |
-| CI | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | SHA-pinned actions, Trivy gate, SBOM and provenance on push |
+| CI | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | SHA-pinned actions, Postgres-backed tests, Trivy gate, multi-arch image with SBOM and provenance |
+| Delivery | `pin-image` job in [`ci.yml`](.github/workflows/ci.yml) | Commits the immutable `sha-<commit>` image tag to the chart; Argo CD deploys only images that exist |
 
 ### Run it
 
