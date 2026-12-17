@@ -15,8 +15,8 @@ A page at 14.4x means about 14% of redirects are slower than 250ms right now. A
 ticket means a smaller, longer slowdown that will exhaust the budget in days.
 
 A slow request still counts as good if it finishes in time, so a latency alert
-with no errors means the service is up but slow. Failed requests that return
-fast do not count here. The availability SLO covers those.
+with no errors means the service is up but slow. A request that fails fast
+counts as good here. The availability SLO covers failures.
 
 ## First 5 minutes
 
