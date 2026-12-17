@@ -43,6 +43,14 @@ lint: ## Vet Go code and lint/render the Helm chart
 	helm lint $(CHART_DIR)
 	helm template linkly $(CHART_DIR) --set ingress.enabled=true > /dev/null
 
+.PHONY: slo
+slo: ## Regenerate the PrometheusRule from the Sloth spec (Docker)
+	scripts/slo.sh generate
+
+.PHONY: slo-check
+slo-check: ## Fail on SLO rule drift, then promtool check and unit tests (Docker)
+	scripts/slo.sh check
+
 .PHONY: image
 image: ## Build the container image locally
 	docker build -t ghcr.io/matrixmagician/linkly:dev $(APP_DIR)
