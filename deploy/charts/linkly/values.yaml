@@ -27,6 +27,10 @@ serviceMonitor:
   enabled: true
   interval: 15s
 
+# SLO burn-rate rules (slo/) and the no-replicas alert. Requires the Prometheus Operator CRDs.
+slo:
+  enabled: true
+
 # Postgres via the CloudNativePG operator. Disabled -> in-memory store, which
 # only works with a single replica.
 postgres:

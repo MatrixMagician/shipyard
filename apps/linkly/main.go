@@ -41,7 +41,7 @@ func main() {
 
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           newServer(s, reg),
+		Handler:           newServer(s, reg, logger),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

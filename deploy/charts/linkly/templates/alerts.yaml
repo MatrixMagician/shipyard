@@ -1,0 +1,24 @@
+{{- if .Values.slo.enabled }}
+# Covers the blind spot of the app-side SLOs. When the database is down,
+# readiness removes every pod from the Service and the ingress answers 503
+# itself, so linkly sees no traffic instead of errors.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ .Release.Name }}-availability
+  labels:
+    {{- include "linkly.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: {{ .Release.Name }}-availability
+      rules:
+        - alert: LinklyNoAvailableReplicas
+          expr: |
+            kube_deployment_status_replicas_available{namespace="{{ .Release.Namespace }}", deployment="{{ .Release.Name }}"} == 0
+          for: 2m
+          labels:
+            severity: page
+          annotations:
+            summary: No linkly replica is ready to serve traffic.
+            runbook_url: https://github.com/MatrixMagician/shipyard/blob/main/docs/runbooks/linkly-availability.md
+{{- end }}

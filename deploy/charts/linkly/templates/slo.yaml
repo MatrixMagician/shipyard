@@ -1,0 +1,3 @@
+{{- if .Values.slo.enabled }}
+{{ .Files.Get "slo/rules.generated.yaml" }}
+{{- end }}
