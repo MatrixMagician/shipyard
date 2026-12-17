@@ -19,8 +19,8 @@ user=(--user "$(id -u):$(id -g)")
 # $1 is the output file, inside $work.
 sloth_generate() {
   docker run --rm "${user[@]}" -v "$PWD/$slo_dir:/slo:ro" -v "$work:/out" "$sloth" \
-    generate -i /slo/linkly.sloth.yaml -o "/out/$1" >/dev/null 2>&1 \
-    || { echo "sloth generate failed" >&2; exit 1; }
+    generate -i /slo/linkly.sloth.yaml -o "/out/$1" >/dev/null 2>"$work/sloth.log" \
+    || { cat "$work/sloth.log" >&2; echo "sloth generate failed" >&2; exit 1; }
 }
 
 # yq prints the .spec of a PrometheusRule on stdout.
